@@ -1,0 +1,15 @@
+•	 Block/unblock specific time slots (e.g., lunch)
+
+•	 Manually add/edit/cancel bookings Admin
+
+•	 Optional: Sync bookings with Google Sheets (via Apps Script)
+
+•	 Booking history (past days)
+
+•	 Daily/weekly booking count
+
+Automatically disable past time slots
+•	 Disable bookings when barber is full for the day
+•	 Save repeat customers for quick booking
+•	 Admin-only “Quick Add” button for walk-ins
+•	 Print booking queue (PDF view)

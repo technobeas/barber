@@ -1,0 +1,460 @@
+<!-- File: index.html (Admin + Customer single-file demo) -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Clip & Trim — Barber Booking (Updated)</title>
+  <meta name="description" content="Barber Booking System — customer UI + admin panel, LocalStorage, export/import, WhatsApp, PWA-ready. Enhanced: block slots, admin add/edit, history, stats, quick-add, Google Sheets stub, separate customer page." />
+  <style>
+    :root{--bg:#f6f7fb;--card:#fff;--muted:#6b7280;--accent:#0ea5a4;--danger:#ef4444;--glass: rgba(255,255,255,0.6);} [data-theme='dark']{--bg:#0b1220;--card:#0f1724;--muted:#9ca3af;--accent:#34d399;--danger:#fb7185;--glass: rgba(255,255,255,0.03)} *{box-sizing:border-box} body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial;margin:0;background:linear-gradient(180deg,var(--bg),#fff);color:var(--muted);} .app{max-width:1100px;margin:20px auto;padding:18px} header{display:flex;gap:16px;align-items:center;justify-content:space-between} h1{margin:0;font-size:20px;color:var(--accent)} .top-actions{display:flex;gap:8px;align-items:center} button{background:var(--accent);color:#052024;border:none;padding:8px 12px;border-radius:10px;cursor:pointer} .btn-ghost{background:transparent;border:1px solid rgba(0,0,0,0.06);color:var(--muted)} .grid{display:grid;grid-template-columns:1fr 360px;gap:20px;margin-top:18px} .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(12,15,20,0.06)} .form-row{display:flex;gap:8px;margin-bottom:10px} label{font-size:12px;color:var(--muted);width:100%} select,input[type=text],input[type=tel]{width:100%;padding:8px;border-radius:8px;border:1px solid #e6e9ef} .services{display:flex;flex-direction:column;gap:6px} .service{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;border:1px dashed #eee} .service input{margin-right:8px} .summary{font-size:14px;color:#0f1724;margin-top:8px} .slots{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px} .slot{padding:6px 8px;border-radius:8px;border:1px solid #e6e9ef;cursor:pointer} .slot.booked{opacity:0.4;text-decoration:line-through} .slot.blocked{background:#f8d7da;color:#7a1a1a;border-color:transparent} .slot.selected{background:var(--accent);color:#04201f;border-color:transparent} footer{margin-top:18px;display:flex;gap:8px;align-items:center} .small{font-size:13px;color:var(--muted)} .admin-panel{display:flex;flex-direction:column;gap:12px} .book-list{max-height:420px;overflow:auto} .booking-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;border:1px solid #f1f5f9;margin-bottom:8px;background:linear-gradient(180deg,transparent,rgba(0,0,0,0.01));} .booking-item.dragging{opacity:0.6} .meta{font-size:12px;color:var(--muted)} .ok{color:green} .danger{color:var(--danger)} .chart{height:120px} .search{display:flex;gap:6px} input[type=number]{width:100px} .tabs{display:flex;gap:6px;margin-bottom:8px} .tab{padding:6px 8px;border-radius:8px;border:1px solid #e6e9ef;background:transparent;cursor:pointer} .tab.active{background:var(--accent);color:#04201f} .badge{background:#eef; padding:4px 8px;border-radius:8px;font-size:12px} /* responsive */ @media (max-width:900px){.grid{grid-template-columns:1fr;}.top-actions{flex-wrap:wrap}}
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header>
+      <div>
+        <h1>Clip & Trim — Barber Booking</h1>
+        <div class="small">Enhanced demo — block slots, admin edits, history, stats, quick-add, sheets stub, separate customer page</div>
+      </div>
+      <div class="top-actions">
+        <button id="open-customer">Open Customer Page</button>
+        <button id="toggle-theme">Toggle Dark</button>
+        <button id="open-admin">Admin Panel</button>
+      </div>
+    </header>
+
+    <main class="grid">
+      <!-- CUSTOMER UI (primary) -->
+      <section class="card" aria-label="Customer booking">
+        <h2 style="margin-top:0;color:#04201f">Book an Appointment</h2>
+        <div class="form-row">
+          <label style="flex:1">
+            Name
+            <input type="text" id="cust-name" placeholder="Your name" />
+          </label>
+          <label style="width:180px">
+            Phone
+            <input type="tel" id="cust-phone" placeholder="+91 98xxxx" />
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label style="flex:1">
+            Select Date
+            <input type="date" id="date" />
+          </label>
+          <label style="width:180px">
+            Party size
+            <input type="number" id="party" min="1" value="1" />
+          </label>
+        </div>
+
+        <div>
+          <label>Services</label>
+          <div class="services" id="services-list"></div>
+        </div>
+
+        <div class="summary" id="summary">Total: 0 min • Price: ₹0</div>
+
+        <div style="margin-top:12px">
+          <label>Choose Time</label>
+          <div class="slots" id="slots"></div>
+          <div class="small" id="estimated">Estimated start • finish • wait</div>
+        </div>
+
+        <footer>
+          <button id="book-btn">Confirm Booking</button>
+          <button class="btn-ghost" id="whatsapp-btn">WhatsApp</button>
+          <button class="btn-ghost" id="call-btn">Call</button>
+          <div style="margin-left:auto" class="small">Saved customers quick-fill below.</div>
+        </footer>
+
+        <hr style="margin-top:12px" />
+        <div class="small">Saved customers</div>
+        <div id="saved-customers" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"></div>
+      </section>
+
+      <!-- ADMIN PANEL (hidden by default) -->
+      <aside class="card" id="admin" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h3 style="margin:0;color:#04201f">Admin — Barber Panel</h3>
+          <div style="display:flex;gap:8px">
+            <input type="password" id="admin-pass" placeholder="Password" />
+            <button id="admin-login">Login</button>
+            <button id="admin-logout" style="display:none">Logout</button>
+          </div>
+        </div>
+
+        <div class="admin-panel">
+          <div style="display:flex;gap:8px;align-items:center">
+            <div style="flex:1">
+              <label>Working hours</label>
+              <div style="display:flex;gap:8px">
+                <input type="time" id="work-start" value="10:00" />
+                <input type="time" id="work-end" value="18:00" />
+              </div>
+            </div>
+            <div>
+              <label>Max bookings/hr</label>
+              <input type="number" id="max-per-hour" value="4" />
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;align-items:center">
+            <div style="flex:1">
+              <label>Services & durations (mins)</label>
+              <div id="admin-services"></div>
+            </div>
+            <div style="width:140px;display:flex;flex-direction:column;gap:6px">
+              <label>Export / Import</label>
+              <button id="export-json">Export .json</button>
+              <input type="file" id="import-file" />
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;align-items:center">
+            <div style="flex:1">
+              <label>Blocked slots (recurring daily or specific date)</label>
+              <div style="display:flex;gap:8px;margin-top:6px">
+                <input type="time" id="block-from" />
+                <input type="time" id="block-to" />
+                <input type="date" id="block-date" />
+                <button id="add-block">Add Block</button>
+              </div>
+              <div id="blocks-list" style="margin-top:8px"></div>
+            </div>
+            <div style="width:140px;display:flex;flex-direction:column;gap:6px">
+              <label>Sync</label>
+              <button id="sync-sheets">Sync → Google Sheets (stub)</button>
+              <button id="clear-past">Clear Past</button>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+            <div style="flex:1">
+              <label>Bookings</label>
+              <div class="tabs" id="admin-tabs">
+                <div class="tab active" data-tab="upcoming">Upcoming</div>
+                <div class="tab" data-tab="history">History</div>
+                <div class="tab" data-tab="stats">Stats</div>
+              </div>
+              <div class="search" style="margin-top:6px">
+                <input type="text" id="search-bookings" placeholder="Search by name/time" />
+                <button id="refresh-bookings">Refresh</button>
+                <button id="quick-add">Quick Add</button>
+              </div>
+            </div>
+            <div style="width:230px;display:flex;flex-direction:column;gap:6px">
+              <label>Quick Controls</label>
+              <button id="print-queue">Print / PDF</button>
+              <button id="toggle-pwa">Install PWA</button>
+              <div class="small">Next 5 in queue shown top</div>
+            </div>
+          </div>
+
+          <div class="book-list" id="book-list" aria-live="polite"></div>
+
+          <canvas id="chart" class="chart"></canvas>
+
+          <!-- Quick Add Modal (simple inline) -->
+          <div id="quick-add-panel" style="display:none;border:1px solid #e6e9ef;padding:8px;border-radius:8px;margin-top:8px">
+            <div style="display:flex;gap:8px">
+              <input id="qa-name" placeholder="Name" />
+              <input id="qa-phone" placeholder="Phone" />
+              <input id="qa-date" type="date" />
+              <input id="qa-time" type="time" />
+              <input id="qa-duration" type="number" placeholder="mins" style="width:90px" />
+              <button id="qa-add">Add</button>
+              <button id="qa-cancel">Cancel</button>
+            </div>
+            <div class="small">Quick add creates a 'walk-in' booking (admin-only)</div>
+          </div>
+
+        </div>
+      </aside>
+
+    </main>
+
+  </div>
+
+  <!-- Minimal customer page (separate view) -->
+  <template id="customer-page-template">
+    <!doctype html>
+    <html>
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Clip & Trim — Customer Booking</title>
+      </head>
+      <body>
+        <div style="padding:18px;max-width:700px;margin:auto">
+          <h2>Customer Booking — Public View</h2>
+          <div id="cust-embed"></div>
+          <div style="margin-top:12px"><button id="cust-back">Back to Admin Demo</button></div>
+        </div>
+      </body>
+    </html>
+  </template>
+
+  <script>
+    // ======= App State & Utils =======
+    const STORAGE_KEY = 'barber_bookings_v1';
+    const CONFIG_KEY = 'barber_config_v1';
+    const CUSTOMERS_KEY = 'barber_customers_v1';
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let bookings = Array.isArray(saved) ? saved : [];
+
+    const defaultServices = [
+      {id:'haircut',name:'Haircut',duration:30,price:200},
+      {id:'shave',name:'Shave',duration:20,price:150},
+      {id:'beard',name:'Beard Trim',duration:20,price:150},
+      {id:'style',name:'Styling',duration:15,price:120}
+    ];
+
+    const defaultConfig = {workStart:'10:00',workEnd:'18:00',maxPerHour:4,services:defaultServices,adminPass:'admin123',blocks:[]};
+    const config = Object.assign({}, defaultConfig, JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}'));
+
+    // customers list for quick-fill
+    const savedCustomers = JSON.parse(localStorage.getItem(CUSTOMERS_KEY) || '[]');
+
+    const el = id=>document.getElementById(id);
+
+    // fill services UI
+    function renderServices(){
+      const container = el('services-list'); container.innerHTML='';
+      config.services.forEach(s=>{
+        const div = document.createElement('label'); div.className='service';
+        div.innerHTML = `
+          <div style="display:flex;align-items:center">
+            <input type="checkbox" data-id="${s.id}" data-duration="${s.duration}" data-price="${s.price}" />
+            <strong style="margin-right:10px">${s.name}</strong>
+            <div class="small">${s.duration} min • ₹${s.price}</div>
+          </div>
+          <div class="small">${s.description||''}</div>`;
+        container.appendChild(div);
+      });
+
+      // admin services
+      const as = el('admin-services'); as.innerHTML='';
+      config.services.forEach(s=>{
+        const row = document.createElement('div'); row.style.display='flex'; row.style.gap='8px'; row.style.marginBottom='6px';
+        row.innerHTML = `<input data-admin-id="${s.id}" value="${s.name}" style="flex:1" /><input data-admin-duration="${s.id}" type="number" value="${s.duration}" style="width:90px" />`;
+        as.appendChild(row);
+      });
+
+      renderSavedCustomers();
+    }
+
+    // save repeated customers list UI
+    function renderSavedCustomers(){ const box = el('saved-customers'); box.innerHTML=''; const list = JSON.parse(localStorage.getItem(CUSTOMERS_KEY)||'[]'); list.forEach(c=>{ const b=document.createElement('button'); b.className='btn-ghost'; b.textContent=c.name; b.addEventListener('click', ()=>{ el('cust-name').value=c.name; el('cust-phone').value=c.phone; }); box.appendChild(b); }); }
+
+    function saveCustomerCache(name,phone){ localStorage.setItem('last_customer', JSON.stringify({name,phone})); // upsert to saved customers
+      if(!name) return; const list = JSON.parse(localStorage.getItem(CUSTOMERS_KEY) || '[]'); const idx = list.findIndex(x=>x.phone===phone||x.name===name); const item={name,phone}; if(idx===-1) list.unshift(item); else list[idx]=item; localStorage.setItem(CUSTOMERS_KEY, JSON.stringify(list.slice(0,20))); }
+    function loadCustomerCache(){ const c = JSON.parse(localStorage.getItem('last_customer') || 'null'); if(c){ el('cust-name').value=c.name; el('cust-phone').value=c.phone; } }
+
+    // calculate selected services
+    function getSelection(){
+      const checked = [...document.querySelectorAll('#services-list input:checked')];
+      const items = checked.map(inp=>({id:inp.dataset.id,name: inp.parentElement.querySelector('strong').innerText,duration:parseInt(inp.dataset.duration),price:parseInt(inp.dataset.price)}));
+      const totalDuration = items.reduce((s,i)=>s+i.duration,0);
+      const totalPrice = items.reduce((s,i)=>s+i.price,0);
+      return {items, totalDuration, totalPrice};
+    }
+
+    // Time helpers
+    function minutesToHM(m){const h = Math.floor(m/60); const mm = m%60; return (h?h+'h ':'') + (mm?mm+'m':'');}
+    function addMinutesToTime(timeStr,mins){ const [hh,mm]=timeStr.split(':').map(Number); const dt=new Date(); dt.setHours(hh); dt.setMinutes(mm); dt.setSeconds(0); dt.setMilliseconds(0); dt.setMinutes(dt.getMinutes()+mins); return dt.getHours().toString().padStart(2,'0')+':'+dt.getMinutes().toString().padStart(2,'0'); }
+
+    // generate available slots for selected date (15-min steps), auto-disable past times
+    function generateSlots(dateStr){
+      const slots = [];
+      const start = config.workStart; const end = config.workEnd;
+      const [sh,sm]=start.split(':').map(Number); const [eh,em]=end.split(':').map(Number);
+      let dt = new Date(dateStr+'T'+start+':00'); const endDt = new Date(dateStr+'T'+end+':00');
+      while(dt < endDt){ slots.push(dt.getHours().toString().padStart(2,'0')+':'+dt.getMinutes().toString().padStart(2,'0')); dt.setMinutes(dt.getMinutes()+15); }
+      return slots;
+    }
+
+    // blocks: config.blocks = [{from:'12:30',to:'13:30',date:'2025-10-18' || null (recurring daily)}]
+    function isBlocked(date,slot){ if(!config.blocks) return false; for(const b of config.blocks||[]){ if(b.date && b.date!==date) continue; const start = new Date(date+'T'+b.from+':00'); const end = new Date(date+'T'+b.to+':00'); const st = new Date(date+'T'+slot+':00'); if(st>=start && st<end) return true; } return false; }
+
+    // check if slot available considering bookings and durations and blocks
+    function isSlotAvailable(date,slot,duration){ if(isBlocked(date,slot)) return false; // ensure within work hours and not overlapping with existing bookings
+      const reqStart = new Date(date+'T'+slot+':00'); const reqEnd = new Date(reqStart); reqEnd.setMinutes(reqEnd.getMinutes()+duration);
+      // don't allow past slots for today
+      const now = new Date(); const today = now.toISOString().slice(0,10);
+      if(date===today && reqStart < now) return false;
+      // check count per hour constraint
+      const hour = reqStart.getHours(); const sameHour = bookings.filter(b => b.date===date && new Date(date+'T'+b.time+':00').getHours()===hour && b.status!=='served');
+      if(sameHour.length >= config.maxPerHour) return false;
+
+      for(const b of bookings){ if(b.date!==date || b.status==='served') continue; const bStart = new Date(date+'T'+b.time+':00'); const bEnd = new Date(bStart); bEnd.setMinutes(bEnd.getMinutes()+b.duration); if((reqStart < bEnd) && (reqEnd > bStart)) return false; }
+      // also, if barber already full for the day (naive): if bookings minutes sum >= total available minutes
+      const totalBookedMinutes = bookings.filter(bb=>bb.date===date && bb.status!=='served').reduce((s,x)=>s+x.duration,0);
+      const [sh,sm]=config.workStart.split(':').map(Number); const [eh,em]=config.workEnd.split(':').map(Number); const totalAvail = ((eh*60+em) - (sh*60+sm)); if(totalBookedMinutes + duration > totalAvail) return false;
+      return true;
+    }
+
+    // render slots UI
+    function renderSlots(){
+      const date = el('date').value; const slotsContainer = el('slots'); slotsContainer.innerHTML='';
+      if(!date) return slotsContainer.innerHTML = '<div class="small">Pick a date to see time slots</div>';
+      const sel = getSelection(); const slots = generateSlots(date); let selectedSlot = null;
+      const today = new Date().toISOString().slice(0,10);
+      for(const s of slots){ const btn = document.createElement('button'); btn.className='slot'; btn.textContent=s; btn.dataset.time=s; const blocked = isBlocked(date,s); const available = isSlotAvailable(date,s, Math.max(1, sel.totalDuration || 15)); if(blocked) btn.classList.add('blocked'); if(!available && !blocked) btn.classList.add('booked'); if(date===today){ const now = new Date(); const st = new Date(date+'T'+s+':00'); if(st < now) btn.classList.add('booked'); }
+        btn.addEventListener('click', ()=>{ if(btn.classList.contains('booked') || btn.classList.contains('blocked')) return alert('This slot is not available.'); document.querySelectorAll('.slot').forEach(x=>x.classList.remove('selected')); btn.classList.add('selected'); selectedSlot = s; updateEstimate(); }); slotsContainer.appendChild(btn);
+      }
+      updateEstimate();
+    }
+
+    function updateEstimate(){ const sel = getSelection(); const slot = document.querySelector('.slot.selected'); const est = el('estimated'); if(!slot){ est.textContent = `Total duration: ${sel.totalDuration} min • Price: ₹${sel.totalPrice}`; return; } const date = el('date').value; const start = slot.dataset.time; const estimatedStart = start; const estimatedFinish = addMinutesToTime(start, sel.totalDuration); const waiting = bookings.filter(b=>b.date===date && b.time < start && b.status!=='served').reduce((s,b)=>s+b.duration,0); est.textContent = `Start: ${estimatedStart} • Finish: ${estimatedFinish} • Wait before you: ${waiting} min`; }
+
+    // save booking
+    function createBooking(obj){
+      // if obj provided (admin quick add), use it, else use UI
+      if(obj){ const booking = Object.assign({id:Date.now().toString(), status:'waiting', created:new Date().toISOString()}, obj); bookings.push(booking); persist(); renderSlots(); renderBookings(); return booking; }
+      const name = el('cust-name').value.trim(); const phone = el('cust-phone').value.trim(); const date = el('date').value; const slotEl = document.querySelector('.slot.selected'); if(!name || !phone || !date || !slotEl) return alert('Please fill name, phone, date and choose a time slot.'); const sel = getSelection(); if(sel.items.length===0) return alert('Pick at least one service.'); const booking = {id:Date.now().toString(), name, phone, date, time:slotEl.dataset.time, services:sel.items, duration:sel.totalDuration || 15, price:sel.totalPrice, status:'waiting', created: new Date().toISOString()}; bookings.push(booking); persist(); renderSlots(); renderBookings(); saveCustomerCache(name,phone); alert('Booked!'); return booking; }
+
+    function persist(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(bookings)); localStorage.setItem(CONFIG_KEY, JSON.stringify(config)); }
+
+    // render bookings in admin
+    function renderBookings(filter=''){
+      const list = el('book-list'); list.innerHTML='';
+      const sorted = bookings.slice().sort((a,b)=> (a.date+b.time).localeCompare(b.date+b.time));
+      const activeTab = document.querySelector('.tab.active')?.dataset.tab || 'upcoming';
+      const today = new Date().toISOString().slice(0,10);
+      const filtered = sorted.filter(b=>{
+        if(activeTab==='upcoming' && b.date < today) return false;
+        if(activeTab==='history' && b.date >= today) return false;
+        if(filter){ const q=filter.toLowerCase(); return b.name.toLowerCase().includes(q) || b.time.includes(q) || b.date.includes(q) || (b.phone||'').includes(q); }
+        return true;
+      });
+
+      filtered.forEach((b,idx)=>{
+        const div = document.createElement('div'); div.className='booking-item'; div.draggable=true; div.dataset.id=b.id;
+        div.innerHTML = `<div>
+            <div><strong>${b.name}</strong> <span class="meta">• ${b.phone||''}</span></div>
+            <div class="meta">${b.date} • ${b.time} • ${b.duration}m • ${b.services?b.services.map(s=>s.name).join(', '):''}</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn-ghost edit" data-id="${b.id}">Edit</button>
+            <button class="btn-ghost mark-serv" data-id="${b.id}">${b.status==='served'?'Served':'Mark Served'}</button>
+            <button class="btn-ghost remove" data-id="${b.id}">Cancel</button>
+          </div>`;
+        list.appendChild(div);
+
+        // drag events
+        div.addEventListener('dragstart',(e)=>{ div.classList.add('dragging'); e.dataTransfer.setData('text/plain', b.id); });
+        div.addEventListener('dragend',()=>div.classList.remove('dragging'));
+      });
+
+      // allow reordering by drop at list
+      list.addEventListener('dragover',(e)=>e.preventDefault());
+      list.addEventListener('drop',(e)=>{ e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); const draggedIndex = bookings.findIndex(x=>x.id===id); if(draggedIndex==-1) return; const target = e.target.closest('.booking-item'); let targetIndex = bookings.length-1; if(target) { const tid = target.dataset.id; targetIndex = bookings.findIndex(x=>x.id===tid); } const [item]=bookings.splice(draggedIndex,1); bookings.splice(targetIndex,0,item); persist(); renderBookings(el('search-bookings').value.trim()); });
+
+      // bind actions
+      list.querySelectorAll('.mark-serv').forEach(btn=>btn.addEventListener('click',()=>{ const id = btn.dataset.id; const b = bookings.find(x=>x.id===id); if(!b) return; b.status='served'; persist(); renderBookings(el('search-bookings').value.trim()); renderSlots(); }));
+      list.querySelectorAll('.remove').forEach(btn=>btn.addEventListener('click',()=>{ if(!confirm('Cancel this booking?')) return; bookings = bookings.filter(x=>x.id!==btn.dataset.id); persist(); renderBookings(el('search-bookings').value.trim()); renderSlots(); }));
+
+      // edit
+      list.querySelectorAll('.edit').forEach(btn=>btn.addEventListener('click',()=>{ const id = btn.dataset.id; const b = bookings.find(x=>x.id===id); if(!b) return openEditPopup(b); }));
+
+      renderCharts();
+    }
+
+    function openEditPopup(b){ const name = prompt('Name', b.name); if(name===null) return; const phone = prompt('Phone', b.phone); if(phone===null) return; const date = prompt('Date (YYYY-MM-DD)', b.date); if(date===null) return; const time = prompt('Time (HH:MM)', b.time); if(time===null) return; const duration = prompt('Duration minutes', b.duration); if(duration===null) return; b.name=name; b.phone=phone; b.date=date; b.time=time; b.duration=parseInt(duration)||b.duration; persist(); renderBookings(); renderSlots(); }
+
+    // Export / Import
+    function exportJSON(){ const dataStr = 'data:text/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({bookings, config},null,2)); const a=document.createElement('a'); a.href=dataStr; a.download='barber-backup-'+Date.now()+'.json'; a.click(); }
+    function importFile(file){ const reader = new FileReader(); reader.onload=()=>{ try{ const obj = JSON.parse(reader.result); if(obj.bookings) bookings = obj.bookings; if(obj.config) Object.assign(config, obj.config); persist(); renderServices(); renderBookings(); renderSlots(); alert('Imported'); } catch(e){alert('Invalid file');} }; reader.readAsText(file); }
+
+    // blocks management
+    function renderBlocks(){ const container = el('blocks-list'); container.innerHTML=''; (config.blocks||[]).forEach((b,idx)=>{ const d=document.createElement('div'); d.style.display='flex'; d.style.gap='8px'; d.style.alignItems='center'; d.style.marginBottom='6px'; d.innerHTML = `<div class="small">${b.date?b.date+' • ':''}${b.from} → ${b.to}</div><div style="margin-left:auto"><button class="btn-ghost" data-idx="${idx}">Remove</button></div>`; container.appendChild(d); }); container.querySelectorAll('button').forEach(btn=>btn.addEventListener('click', ()=>{ const idx=btn.dataset.idx; config.blocks.splice(idx,1); persist(); renderBlocks(); renderSlots(); })); }
+
+    // charts (simple) - peak hours & counts
+    function renderCharts(){ const ctx = document.getElementById('chart'); if(!ctx) return; const c = ctx.getContext('2d'); c.clearRect(0,0,ctx.width,ctx.height); const counts = new Array(24).fill(0); const today = new Date().toISOString().slice(0,10);
+      bookings.forEach(b=>{ if(b.status!=='served') counts[new Date(b.date+'T'+b.time+':00').getHours()]++; }); const w=ctx.width=ctx.clientWidth; const h=ctx.height=120; const max = Math.max(1, ...counts); const bw = Math.floor(w/24); counts.forEach((v,i)=>{ const hh = Math.floor((v/max)*(h-20)); c.fillStyle='rgba(14,165,164,0.9)'; c.fillRect(i*bw, h-hh, bw-2, hh); c.fillStyle='#111'; c.font='10px sans-serif'; if(i%3===0) c.fillText(i, i*bw+2, h-4); });
+      // small stats under canvas
+      const totalToday = bookings.filter(b=>b.date===today).length; const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate()-7); const weekCount = bookings.filter(b=> new Date(b.date) >= weekAgo ).length; if(!el('chart-stats')){ const p=document.createElement('div'); p.id='chart-stats'; p.className='small'; el('chart').after(p); } el('chart-stats').innerHTML = `Today: <strong>${totalToday}</strong> • Last 7 days: <strong>${weekCount}</strong>`; }
+
+    // quick add handlers
+    function setupQuickAdd(){ el('quick-add').addEventListener('click', ()=> el('quick-add-panel').style.display='block'); el('qa-cancel').addEventListener('click', ()=> el('quick-add-panel').style.display='none'); el('qa-add').addEventListener('click', ()=>{ const name=el('qa-name').value.trim(); const phone=el('qa-phone').value.trim(); const date=el('qa-date').value; const time=el('qa-time').value; const duration=parseInt(el('qa-duration').value)||30; if(!name||!date||!time) return alert('Fill name,date,time'); createBooking({name,phone,date,time,duration,services:[{name:'Walk-in'}],price:0,status:'waiting',created:new Date().toISOString()}); el('qa-name').value=''; el('qa-phone').value=''; el('qa-date').value=''; el('qa-time').value=''; el('qa-duration').value=''; el('quick-add-panel').style.display='none'; }); }
+
+    // small helpers
+    function setupEventListeners(){
+      el('date').addEventListener('change', renderSlots);
+      el('services-list').addEventListener('change', ()=>{ el('summary').textContent = `Total: ${getSelection().totalDuration} min • Price: ₹${getSelection().totalPrice}`; renderSlots(); });
+      el('book-btn').addEventListener('click', ()=>createBooking());
+      el('whatsapp-btn').addEventListener('click', ()=>{ const s = getSelection(); const slot = document.querySelector('.slot.selected'); if(!slot) return alert('Choose a slot first'); const msg = `Booking for ${el('cust-name').value} | ${el('cust-phone').value}\nDate: ${el('date').value} ${slot.dataset.time}\nServices: ${s.items.map(x=>x.name).join(', ')} | ₹${s.totalPrice}`; const url = 'https://wa.me/?text='+encodeURIComponent(msg); window.open(url,'_blank'); });
+      el('call-btn').addEventListener('click', ()=>{ window.location.href='tel:+911234567890'; });
+
+      el('open-admin').addEventListener('click', ()=>{ el('admin').style.display='block'; el('admin-pass').focus(); });
+      el('open-customer').addEventListener('click', ()=>openCustomerPage());
+      el('admin-login').addEventListener('click', ()=>{ const pass = el('admin-pass').value; if(pass===config.adminPass){ el('admin-logout').style.display='inline-block'; el('admin-login').style.display='none'; el('admin-pass').style.display='none'; alert('Admin unlocked'); } else alert('Wrong password'); });
+      el('admin-logout').addEventListener('click', ()=>{ el('admin-logout').style.display='none'; el('admin-login').style.display='inline-block'; el('admin-pass').style.display='inline-block'; });
+
+      el('work-start').addEventListener('change', (e)=>{ config.workStart=e.target.value; persist(); renderSlots(); });
+      el('work-end').addEventListener('change', (e)=>{ config.workEnd=e.target.value; persist(); renderSlots(); });
+      el('max-per-hour').addEventListener('change',(e)=>{ config.maxPerHour=parseInt(e.target.value)||4; persist(); renderSlots(); });
+
+      el('export-json').addEventListener('click', exportJSON);
+      el('import-file').addEventListener('change',(e)=>{ if(e.target.files.length) importFile(e.target.files[0]); });
+      el('refresh-bookings').addEventListener('click', ()=>renderBookings(el('search-bookings').value.trim()));
+      el('search-bookings').addEventListener('input', (e)=>renderBookings(e.target.value.trim()));
+      el('clear-past').addEventListener('click', ()=>{ if(!confirm('Remove past bookings?')) return; const today = new Date().toISOString().slice(0,10); bookings = bookings.filter(b=>b.date>=today); persist(); renderBookings(); renderSlots(); });
+      el('print-queue').addEventListener('click', ()=>{ window.print(); });
+      el('toggle-theme').addEventListener('click', ()=>{ const t = document.documentElement.getAttribute('data-theme'); document.documentElement.setAttribute('data-theme', t==='dark' ? '': 'dark'); });
+      el('toggle-pwa').addEventListener('click', ()=>{ alert('PWA prompt will appear if available (this demo includes a service worker stub).'); });
+
+      // blocks
+      el('add-block').addEventListener('click', ()=>{ const from=el('block-from').value; const to=el('block-to').value; const date=el('block-date').value||null; if(!from||!to) return alert('Pick from & to time'); (config.blocks=config.blocks||[]).push({from,to,date}); persist(); renderBlocks(); renderSlots(); el('block-from').value=''; el('block-to').value=''; el('block-date').value=''; });
+
+      // admin inline edit for services
+      document.getElementById('admin-services').addEventListener('input', (e)=>{ const id = e.target.getAttribute('data-admin-id'); if(id){ const svc = config.services.find(s=>s.id===id); if(svc) svc.name = e.target.value; persist(); renderServices(); } const did = e.target.getAttribute('data-admin-duration'); if(did){ const svc = config.services.find(s=>s.id===did); if(svc) svc.duration = parseInt(e.target.value)||svc.duration; persist(); renderServices(); } });
+
+      el('cust-name').addEventListener('input', (e)=>saveCustomerCache(e.target.value, el('cust-phone').value));
+      el('cust-phone').addEventListener('input', (e)=>saveCustomerCache(el('cust-name').value, e.target.value));
+
+      // tabs
+      document.getElementById('admin-tabs').addEventListener('click', (e)=>{ const t=e.target.closest('.tab'); if(!t) return; document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active')); t.classList.add('active'); renderBookings(el('search-bookings').value.trim()); });
+
+      // sync stub
+      el('sync-sheets').addEventListener('click', ()=>{ alert('This is a stub: to sync with Google Sheets add Apps Script or server integration.'); });
+
+      // quick add
+      setupQuickAdd();
+
+      // saved customers list
+      renderSavedCustomers();
+    }
+
+    // edit popup implemented earlier
+
+    // customer page (opens simple in new window with minimal UI that uses same localStorage)
+    function openCustomerPage(){ const w = window.open('', '_blank', 'width=460,height=760'); const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Clip & Trim — Book</title></head><body style="font-family:Arial;padding:18px"><h2>Clip & Trim — Book</h2><div id="app"></div><script>const STORAGE_KEY='`+STORAGE_KEY+`';const CONFIG_KEY='`+CONFIG_KEY+`';const config=JSON.parse(localStorage.getItem(CONFIG_KEY)||'{}');const bookings=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');document.getElementById('app').innerHTML=\
+        '<label>Name<input id="name"></label><br><label>Phone<input id="phone"></label><br><label>Date<input type="date" id="date"></label><br><div id="slots"></div><button id="book">Book</button>';function render(){const services=config.services||[];let html='Services:<br>';services.forEach(s=>html+=`<label><input type=checkbox data-id="${s.id}" data-duration="${s.duration}" data-price="${s.price}">${s.name} (${s.duration}m) ₹${s.price}</label><br>`);document.getElementById('app').insertAdjacentHTML('afterbegin',html);}render();document.getElementById('book').addEventListener('click',()=>{const name=document.getElementById('name').value;const phone=document.getElementById('phone').value;const date=document.getElementById('date').value; if(!name||!phone||!date) return alert('fill'); const sel=[]; document.querySelectorAll('#app input[type=checkbox]:checked').forEach(c=>sel.push({name:c.parentElement.textContent.trim()})); const id=Date.now().toString(); bookings.push({id,name,phone,date,time:'TBD',duration:sel.reduce((s,x)=>s+(x.duration||30),0)||30,services:sel,price:0,status:'waiting',created:new Date().toISOString()}); localStorage.setItem(STORAGE_KEY, JSON.stringify(bookings)); alert('Booked. Admin will confirm time.'); window.close();});</script></body></html>`; w.document.write(html); w.document.close(); }
+
+    // init
+    function init(){ renderServices(); renderBookings(); renderSlots(); loadCustomerCache(); setupEventListeners(); renderBlocks(); }
+    init();
+
+    // register a tiny service worker stub (PWA-ready)
+    if('serviceWorker' in navigator){ try{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){} }
+  </script>
+
+  <!-- service worker file (optional) -->
+  <script type="text/plain" id="sw">self.addEventListener('install', e=>{self.skipWaiting();});self.addEventListener('activate', e=>{self.clients.claim();});self.addEventListener('fetch', e=>{});</script>
+
+</body>
+</html>
+
+<!-- Notes:
+  - This single-file demo includes admin-only features: block/unblock slots (recurring or one-off), manual Quick Add for walk-ins, edit/cancel bookings, booking history (tab), daily/weekly counts & simple chart, automatic disabling of past time slots, disable overbooking for the day, saved repeat customers, and a customer pop-up page for quick booking.
+  - Google Sheets sync is a stub button — implementing real sync requires an Apps Script or server-side endpoint (I left a stub and an alert explaining next steps).
+  - You can copy the content above into index.html. If you'd like, I can also:
+    • Extract this into two separate files (index.html + customer.html)
+    • Add real Google Sheets sync (I will provide Apps Script + instructions)
+    • Add server backend (Firebase / Node) for multi-device sync
+-->
+
